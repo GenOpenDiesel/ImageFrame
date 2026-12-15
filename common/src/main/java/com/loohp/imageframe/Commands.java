@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -47,8 +47,8 @@ import com.loohp.imageframe.storage.ImageFrameStorageLoader;
 import com.loohp.imageframe.storage.ImageFrameStorageLoaders;
 import com.loohp.imageframe.storage.StorageMigrator;
 import com.loohp.imageframe.updater.Updater;
-import com.loohp.imageframe.upload.PendingUploadExpiredException;
 import com.loohp.imageframe.upload.PendingUpload;
+import com.loohp.imageframe.upload.PendingUploadExpiredException;
 import com.loohp.imageframe.utils.ChatColorUtils;
 import com.loohp.imageframe.utils.HTTPRequestUtils;
 import com.loohp.imageframe.utils.ImageMapUtils;
@@ -78,6 +78,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.md_5.bungee.api.ChatColor;
+import net.md_5.bungee.api.chat.TranslatableComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -120,9 +121,11 @@ public class Commands implements CommandExecutor, TabCompleter {
 
         if (args[0].equalsIgnoreCase("reload")) {
             if (sender.hasPermission("imageframe.reload")) {
-                ImageFrame.plugin.reloadConfig();
-                ImageFrame.languageManager.reloadLanguages();
-                sendMessage(sender, translatable(RELOADED).color(NamedTextColor.GREEN));
+                Scheduler.runTaskAsynchronously(ImageFrame.plugin, () -> {
+                    ImageFrame.plugin.reloadConfig();
+                    ImageFrame.languageManager.reloadLanguages();
+                    sendMessage(sender, translatable(RELOADED).color(NamedTextColor.GREEN));
+                });
             } else {
                 sendMessage(sender, translatable(NO_PERMISSION).color(NamedTextColor.RED));
             }
@@ -824,24 +827,28 @@ public class Commands implements CommandExecutor, TabCompleter {
                             try {
                                 if (imageMap instanceof URLImageMap) {
                                     URLImageMap urlImageMap = (URLImageMap) imageMap;
-                                    String imageType = HTTPRequestUtils.getContentType(url);
-                                    if (imageType == null) {
-                                        imageType = URLConnection.guessContentTypeFromName(url);
-                                    }
-                                    if (imageType == null) {
-                                        imageType = "";
-                                    } else {
-                                        imageType = imageType.trim();
-                                    }
-                                    if (!ImageFrame.isURLAllowed(url)) {
-                                        sendMessage(sender, translatable(URL_RESTRICTED).color(NamedTextColor.RED));
-                                        return;
-                                    }
-                                    if (imageType.equals(MapUtils.GIF_CONTENT_TYPE) == urlImageMap.requiresAnimationService()) {
-                                        String oldUrl = urlImageMap.getUrl();
-                                        if (url != null) {
-                                            urlImageMap.setUrl(url);
+                                    if (url != null) {
+                                        String imageType = HTTPRequestUtils.getContentType(url);
+                                        if (imageType == null) {
+                                            imageType = URLConnection.guessContentTypeFromName(url);
                                         }
+                                        if (imageType == null) {
+                                            imageType = "";
+                                        } else {
+                                            imageType = imageType.trim();
+                                        }
+                                        if (!ImageFrame.isURLAllowed(url)) {
+                                            sendMessage(sender, translatable(URL_RESTRICTED).color(NamedTextColor.RED));
+                                            return;
+                                        }
+                                        if (imageType.equals(MapUtils.GIF_CONTENT_TYPE) != urlImageMap.requiresAnimationService()) {
+                                            sendMessage(sender, translatable(UNABLE_TO_CHANGE_IMAGE_TYPE).color(NamedTextColor.RED));
+                                            return;
+                                        }
+                                    }
+                                    String oldUrl = urlImageMap.getUrl();
+                                    if (url != null) {
+                                        urlImageMap.setUrl(url);
                                         if (ImageFrame.imageUploadManager.isOperational() && urlImageMap.getUrl().equalsIgnoreCase("upload")) {
                                             PendingUpload pendingUpload = ImageFrame.imageUploadManager.newPendingUpload(urlImageMap.getCreator(), urlImageMap.getCreatorName(), urlImageMap.getName(), urlImageMap.getWidth(), urlImageMap.getHeight());
                                             String uploadUrl = pendingUpload.getUrl(ImageFrame.uploadServiceDisplayURL);
@@ -853,19 +860,17 @@ public class Commands implements CommandExecutor, TabCompleter {
                                             }
                                             urlImageMap.setUrl(newUrl);
                                         }
-                                        if (ditheringType != null) {
-                                            urlImageMap.setDitheringType(ditheringType);
-                                        }
-                                        try {
-                                            imageMap.update();
-                                            sendMessage(sender, translatable(IMAGE_MAP_REFRESHED).color(NamedTextColor.GREEN));
-                                        } catch (Throwable e) {
-                                            urlImageMap.setUrl(oldUrl);
-                                            sendMessage(sender, translatable(UNABLE_TO_LOAD_MAP).color(NamedTextColor.RED));
-                                            e.printStackTrace();
-                                        }
-                                    } else {
-                                        sendMessage(sender, translatable(UNABLE_TO_CHANGE_IMAGE_TYPE).color(NamedTextColor.RED));
+                                    }
+                                    if (ditheringType != null) {
+                                        urlImageMap.setDitheringType(ditheringType);
+                                    }
+                                    try {
+                                        imageMap.update();
+                                        sendMessage(sender, translatable(IMAGE_MAP_REFRESHED).color(NamedTextColor.GREEN));
+                                    } catch (Throwable e) {
+                                        urlImageMap.setUrl(oldUrl);
+                                        sendMessage(sender, translatable(UNABLE_TO_LOAD_MAP).color(NamedTextColor.RED));
+                                        e.printStackTrace();
                                     }
                                 } else {
                                     if (ditheringType != null) {
@@ -1490,7 +1495,19 @@ public class Commands implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        sendMessage(sender, ChatColorUtils.translateAlternateColorCodes('&', Bukkit.spigot().getConfig().getString("messages.unknown-command")));
+        String unknownCommandMessage;
+        try {
+            unknownCommandMessage = Bukkit.spigot().getConfig().getString("messages.unknown-command");
+        } catch (NoSuchMethodError e) {
+            unknownCommandMessage = null;
+        }
+        if (unknownCommandMessage == null) {
+            TranslatableComponent message = new TranslatableComponent("command.unknown.command");
+            message.setColor(ChatColor.RED);
+            sender.spigot().sendMessage(message);
+        } else {
+            sendMessage(sender, ChatColorUtils.translateAlternateColorCodes('&', unknownCommandMessage));
+        }
         return true;
     }
 

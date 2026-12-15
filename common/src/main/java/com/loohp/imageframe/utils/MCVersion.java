@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
 
 public enum MCVersion {
 
+    V26_4("26.4", 43),
+    V26_3("26.3", 42),
     V26_2("26.2", 41),
     V26_1_2("26.1.2", 40),
     V26_1_1("26.1.1", 39),

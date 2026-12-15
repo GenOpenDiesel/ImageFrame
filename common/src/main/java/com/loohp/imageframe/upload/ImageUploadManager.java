@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,6 +40,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.URL;
@@ -56,6 +57,9 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import org.apache.commons.fileupload.MultipartStream;
 import org.bukkit.Bukkit;
 
@@ -212,12 +216,31 @@ public class ImageUploadManager implements AutoCloseable {
         return message;
     }
 
+    private void sendHttpResponse(HttpExchange exchange, int statusCode, byte[] response) {
+        try {
+            exchange.sendResponseHeaders(statusCode, response == null ? -1 : response.length);
+            if (response != null) {
+                try (OutputStream responseBody = exchange.getResponseBody()) {
+                    responseBody.write(response);
+                }
+            }
+        } catch (IOException e) {
+            debugHttpException(exchange, "send response", e);
+        }
+    }
+
+    private void debugHttpException(HttpExchange exchange, String action, IOException exception) {
+        if (ImageFrame.debugLogging) {
+            new IOException("Unable to " + action + " for HTTP client " + exchange.getRemoteAddress(), exception).printStackTrace();
+        }
+    }
+
     private class FileHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
             try {
                 if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
-                    exchange.sendResponseHeaders(405, -1); // Method Not Allowed
+                    sendHttpResponse(exchange, 405, null); // Method Not Allowed
                     return;
                 }
                 if (!webRootDir.exists()) {
@@ -266,9 +289,7 @@ public class ImageUploadManager implements AutoCloseable {
                     bytes = outputStream.toByteArray();
                 }
 
-                exchange.sendResponseHeaders(200, bytes.length);
-                exchange.getResponseBody().write(bytes);
-                exchange.getResponseBody().close();
+                sendHttpResponse(exchange, 200, bytes);
             } catch (Throwable e) {
                 e.printStackTrace();
             } finally {
@@ -282,7 +303,7 @@ public class ImageUploadManager implements AutoCloseable {
         public void handle(HttpExchange exchange) throws IOException {
             try {
                 if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
-                    exchange.sendResponseHeaders(405, -1);
+                    sendHttpResponse(exchange, 405, null);
                     return;
                 }
 
@@ -332,6 +353,9 @@ public class ImageUploadManager implements AutoCloseable {
                             nextPart = multipartStream.readBoundary();
                         }
                     }
+                } catch (IOException e) {
+                    debugHttpException(exchange, "read upload request", e);
+                    return;
                 }
                 byte[] fileData = output.toByteArray();
 
@@ -339,8 +363,14 @@ public class ImageUploadManager implements AutoCloseable {
                     uploadDir.mkdir();
                 }
 
-                // Save the file with UUID as the filename
-                File outputFile = new File(uploadDir, id + ".png");
+                String fileExtension = getImageFileExtension(fileData);
+                if (fileExtension == null) {
+                    sendResponse(exchange, 400, "{\"error\":\"Unsupported image format\"}");
+                    return;
+                }
+
+                // Keep the detected extension so URLConnection can report the correct media type.
+                File outputFile = new File(uploadDir, id + "." + fileExtension);
                 Files.write(outputFile.toPath(), fileData);
                 imagesUploadedCounter.incrementAndGet();
 
@@ -355,12 +385,39 @@ public class ImageUploadManager implements AutoCloseable {
             }
         }
 
+        private String getImageFileExtension(byte[] fileData) throws IOException {
+            try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(fileData))) {
+                if (input == null) {
+                    return null;
+                }
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) {
+                    return null;
+                }
+                ImageReader reader = readers.next();
+                try {
+                    String format = reader.getFormatName().toLowerCase();
+                    switch (format) {
+                        case "png":
+                        case "gif":
+                        case "webp":
+                            return format;
+                        case "jpeg":
+                        case "jpg":
+                            return "jpg";
+                        default:
+                            return null;
+                    }
+                } finally {
+                    reader.dispose();
+                }
+            }
+        }
+
         // Send JSON response
-        private void sendResponse(HttpExchange exchange, int statusCode, String message) throws IOException {
+        private void sendResponse(HttpExchange exchange, int statusCode, String message) {
             exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.sendResponseHeaders(statusCode, message.length());
-            exchange.getResponseBody().write(message.getBytes(StandardCharsets.UTF_8));
-            exchange.getResponseBody().close();
+            sendHttpResponse(exchange, statusCode, message.getBytes(StandardCharsets.UTF_8));
         }
     }
 

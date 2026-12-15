@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -281,7 +281,10 @@ public class Events implements Listener {
             return;
         }
         Chunk chunk = event.getChunk();
-        Scheduler.executeOrScheduleSync(ImageFrame.plugin, () -> {
+        Scheduler.runTaskLater(ImageFrame.plugin, () -> {
+            if (!chunk.isLoaded()) {
+                return;
+            }
             for (Entity entity : chunk.getEntities()) {
                 if (entity instanceof ItemFrame) {
                     ItemFrame itemFrame = (ItemFrame) entity;
@@ -294,7 +297,7 @@ public class Events implements Listener {
                     }
                 }
             }
-        }, chunk);
+        }, 1, chunk);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

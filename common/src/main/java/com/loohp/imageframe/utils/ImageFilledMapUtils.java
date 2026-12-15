@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -72,10 +72,14 @@ public class ImageFilledMapUtils {
             }
         } else {
             ImageMap imageMap = ImageFrame.imageMapManager.getFromImageId(info.getImageMapIndex());
-            MapView correctMapView = imageMap.getMapViews().get(info.getMapPartIndex());
-            if (mapView == null || correctMapView.getId() != mapView.getId()) {
-                mapMeta.setMapView(correctMapView);
-                itemStack.setItemMeta(mapMeta);
+            if (imageMap == null || info.getMapPartIndex() < 0 || info.getMapPartIndex() >= imageMap.getMapViews().size()) {
+                return new ItemStack(Material.MAP, itemStack.getAmount());
+            } else {
+                MapView correctMapView = imageMap.getMapViews().get(info.getMapPartIndex());
+                if (mapView == null || correctMapView.getId() != mapView.getId()) {
+                    mapMeta.setMapView(correctMapView);
+                    itemStack.setItemMeta(mapMeta);
+                }
             }
         }
         return null;

@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -122,11 +122,13 @@ public class CustomClientNetworkManager implements PluginMessageListener, Listen
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        Scheduler.runTaskLater(ImageFrame.plugin, () -> {
-            if (player.isOnline()) {
-                sendAcknowledgement(player);
-            }
-        }, 40);
+        for (int i = 1; i <= 5; i++) {
+            Scheduler.runTaskLater(ImageFrame.plugin, () -> {
+                if (player.isOnline() && !hasPlayer(player.getUniqueId())) {
+                    sendAcknowledgement(player);
+                }
+            }, 40 * i);
+        }
     }
 
     @EventHandler

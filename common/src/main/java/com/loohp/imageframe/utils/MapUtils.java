@@ -1,8 +1,8 @@
 /*
  * This file is part of ImageFrame.
  *
- * Copyright (C) 2025. LoohpJames <jamesloohp@gmail.com>
- * Copyright (C) 2025. Contributors
+ * Copyright (C) 2026. LoohpJames <jamesloohp@gmail.com>
+ * Copyright (C) 2026. Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -98,6 +98,10 @@ public class MapUtils {
 
     public static World getMainWorld() {
         return Bukkit.getWorlds().get(0);
+    }
+
+    public static boolean isFilledMap(ItemStack itemStack) {
+        return itemStack != null && itemStack.getType().equals(Material.FILLED_MAP);
     }
 
     public static void sendImageMap(MapView mapView, Collection<? extends Player> players) {
@@ -219,7 +223,7 @@ public class MapUtils {
     }
 
     public static MapView getItemMapView(ItemStack itemStack) {
-        if (itemStack == null || itemStack.getType().equals(Material.AIR) || !itemStack.hasItemMeta()) {
+        if (!isFilledMap(itemStack) || !itemStack.hasItemMeta()) {
             return null;
         }
         ItemMeta meta = itemStack.getItemMeta();
@@ -286,7 +290,7 @@ public class MapUtils {
         }
         Vector hitPosition = rayTraceResult.getHitPosition();
         ItemStack itemStack = itemFrame.getItem();
-        if (itemStack == null || itemStack.getType().equals(Material.AIR) || !itemStack.hasItemMeta()) {
+        if (!isFilledMap(itemStack) || !itemStack.hasItemMeta()) {
             return null;
         }
         ItemMeta itemMeta = itemStack.getItemMeta();
