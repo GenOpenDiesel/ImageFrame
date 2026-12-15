@@ -50,11 +50,10 @@ jobs:
 
           ET.register_namespace('', 'http://maven.apache.org/POM/4.0.0')
           ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
-          selected_modules = ['abstraction', 'V1_21_11', 'V26_1_2', 'common']
-          selected_artifacts = {'ImageFrame-Abstraction', 'ImageFrame-V1_21_11', 'ImageFrame-V26_1_2'}
+          selected_modules = ['abstraction', 'V26_3', 'common']
+          selected_artifacts = {'ImageFrame-Abstraction', 'ImageFrame-V26_3'}
           spigot_versions = {
-              'V1_21_11/pom.xml': '1.21.11-R0.2-SNAPSHOT',
-              'V26_1_2/pom.xml': '26.1.2-R0.1-SNAPSHOT',
+              'V26_3/pom.xml': '26.3-R0.1-SNAPSHOT',
           }
 
           root_tree = ET.parse('pom.xml')
@@ -107,12 +106,12 @@ jobs:
           set -euo pipefail
           mkdir -p buildtools-cache
           curl -fsSL -o buildtools-cache/BuildTools.jar https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
-          versions="1.21.11 26.1.2"
+          versions="26.3"
           for version in $versions; do
             workspace="buildtools-cache/$version"
             mkdir -p "$workspace"
             echo "Installing CraftBukkit artifacts for $version"
-            if [ "$version" = "26.1.2" ]; then
+            if [ "${version%%.*}" = "26" ]; then
               export JAVA_HOME="$JAVA_HOME_26_X64"
             else
               export JAVA_HOME="$JAVA_HOME_21_X64"
