@@ -83,7 +83,7 @@ jobs:
               if artifact_id == 'craftbukkit':
                   abstraction_dependencies.remove(dependency)
               elif artifact_id == 'spigot-api':
-                  dependency.find('m:version', ns).text = '1.21.11-R0.2-SNAPSHOT'
+                  dependency.find('m:version', ns).text = '26.3-R0.1-SNAPSHOT'
           abstraction_tree.write('abstraction/pom.xml', encoding='UTF-8', xml_declaration=True)
 
           for pom_path, spigot_version in spigot_versions.items():
